@@ -5,6 +5,7 @@ A comprehensive Python client for the Google Custom Search API with support for 
 ## Features
 
 - **Complete API Coverage**: Supports all parameters from the [Google Custom Search API documentation](https://developers.google.com/custom-search/v1/reference/rest/v1/cse/list)
+- **FastAPI Server**: Ready-to-use REST API server with GET and POST endpoints
 - **Type Safety**: Uses Python dataclasses and enums for better type safety
 - **Easy Configuration**: Environment variable support for API credentials
 - **Convenience Methods**: Quick search functions and specialized search methods
@@ -31,10 +32,99 @@ CSE_GOOGLE_CX=your_search_engine_id_here
 python3 pyScript/google_search_api.py
 
 
-### 3. Programmatic Usage
+### 3. FastAPI Server (REST API)
+
+Start the FastAPI server:
+```bash
+# Using uv
+uv run server.py
+
+# Or using python
+python server.py
+```
+
+The server will be available at:
+- **Base URL**: http://localhost:8000
+- **Interactive Docs**: http://localhost:8000/docs
+- **ReDoc**: http://localhost:8000/redoc
+
+#### GET Request Example
+```bash
+# Basic search
+curl "http://localhost:8000/api/search?query=machine%20learning&num_results=5&lr=lang_en&gl=us"
+
+# Site-specific search
+curl "http://localhost:8000/api/search?query=python&site_search=github.com&site_search_filter=i"
+
+# Image search
+curl "http://localhost:8000/api/search?query=astronaut&search_type=image&img_size=large"
+```
+
+#### POST Request Example
+```bash
+# Basic search with JSON body
+curl -X POST "http://localhost:8000/api/search" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "machine learning",
+    "num_results": 5,
+    "lr": "lang_en",
+    "gl": "us",
+    "safe_search": "active"
+  }'
+
+# Advanced search with filters
+curl -X POST "http://localhost:8000/api/search" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "artificial intelligence",
+    "exact_terms": "neural networks",
+    "exclude_terms": "crypto",
+    "site_search": "arxiv.org",
+    "site_search_filter": "i",
+    "date_restrict": "m6",
+    "num_results": 10
+  }'
+```
+
+#### Python Client Example
+```python
+import requests
+
+# GET request
+response = requests.get(
+    "http://localhost:8000/api/search",
+    params={
+        "query": "machine learning",
+        "num_results": 5,
+        "lr": "lang_en",
+        "gl": "us"
+    }
+)
+print(response.json())
+
+# POST request
+response = requests.post(
+    "http://localhost:8000/api/search",
+    json={
+        "query": "fastapi tutorial",
+        "site_search": "github.com",
+        "site_search_filter": "i",
+        "num_results": 5
+    }
+)
+print(response.json())
+```
+
+Run the example usage file:
+```bash
+uv run python example_usage.py
+```
+
+### 4. Programmatic Usage
 
 ```python
-from pyScript.google_search_api import (
+from scripts.google_search_api import (
     GoogleCustomSearchAPI, 
     SafeSearch, 
     LanguageRestriction, 
@@ -414,11 +504,100 @@ pip install -r requirements.txt
 python -m pyScript.google_search_api
 ```
 
+## FastAPI Server API
+
+### Endpoints
+
+#### `GET /`
+Root endpoint with API information and available endpoints.
+
+#### `GET /health`
+Health check endpoint to verify server is running.
+
+#### `GET /api/search`
+Perform search with URL query parameters.
+
+**Query Parameters**: All parameters from the Google Custom Search API (see Supported Parameters section above)
+
+**Example**:
+```
+GET /api/search?query=machine%20learning&num_results=5&lr=lang_en
+```
+
+#### `POST /api/search`
+Perform search with JSON body.
+
+**Request Body**: JSON object with search parameters
+
+**Example**:
+```json
+{
+  "query": "machine learning",
+  "num_results": 10,
+  "safe_search": "active",
+  "lr": "lang_en",
+  "gl": "us",
+  "site_search": "github.com",
+  "site_search_filter": "i"
+}
+```
+
+**Response**: JSON object with search results
+```json
+{
+  "total_results": 1000,
+  "search_time": 0.123,
+  "results": [
+    {
+      "title": "...",
+      "link": "...",
+      "snippet": "...",
+      "display_link": "...",
+      "formatted_url": "...",
+      "html_title": "...",
+      "html_snippet": "..."
+    }
+  ],
+  "spelling_suggestion": null,
+  "next_page_start_index": 11
+}
+```
+
+### Server Configuration
+
+The server runs on `http://0.0.0.0:8000` by default. You can modify host and port in `server.py`:
+
+```python
+if __name__ == "__main__":
+    uvicorn.run(
+        "server:app",
+        host="0.0.0.0",  # Change host
+        port=8000,        # Change port
+        reload=True,
+        log_level="info"
+    )
+```
+
+### Interactive Documentation
+
+FastAPI automatically generates interactive API documentation:
+- **Swagger UI**: http://localhost:8000/docs
+- **ReDoc**: http://localhost:8000/redoc
+
+These interfaces allow you to:
+- View all available endpoints
+- See parameter descriptions
+- Try out API calls directly in the browser
+- View request/response schemas
+
 ## Requirements
 
 - Python 3.12+
 - requests >= 2.32.5
 - python-dotenv >= 1.0.0
+- pydantic >= 2.0.0
+- fastapi >= 0.120.1
+- uvicorn >= 0.38.0
 
 ## License
 
@@ -429,3 +608,4 @@ This project is open source and available under the MIT License.
 - [Google Custom Search API Documentation](https://developers.google.com/custom-search/v1/reference/rest/v1/cse/list)
 - [Google Search Central - Indexable File Types](https://developers.google.com/search/docs/crawling-indexing/indexable-file-types)
 - [ISO 3166-1 alpha-2 Country Codes](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2)
+- [FastAPI Documentation](https://fastapi.tiangolo.com/)
