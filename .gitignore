@@ -1,0 +1,27 @@
+# uv suite
+uv.lock
+.python-version
+.venv/
+pyproject.toml
+
+# openspec suite
+openspec/
+.cursor/
+AGENTS.md
+
+# python suite
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.vscode/
+.idea/
+.DS_Store/
+.env/
+.env.local/
+.env.development.local/
+.env.test.local/
+.env.production.local/
+
+# .env files
+.env
