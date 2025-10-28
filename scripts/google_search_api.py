@@ -8,10 +8,14 @@ https://developers.google.com/custom-search/v1/reference/rest/v1/cse/list
 
 Key features:
 
-- Full `cr` country collection support (with format validation)
+- Full `cr` country collection support (with format validation and Boolean operators)
 - Pre-enumerated `fileType` support covering common indexable file types
 - Support for custom `fileType` values as strings
 - All image filters and search parameters
+- License/rights filtering with `LicenseRights` enum
+- Interface language support with `InterfaceLanguage` enum (100+ languages)
+- Language restriction for document content with `LanguageRestriction` enum
+- Type-safe enums with comprehensive validation
 """
 
 import os
@@ -137,6 +141,142 @@ class TurnOffC2C(Enum):
     """
     ENABLED = "0"  # Enable Chinese search (default behavior)
     DISABLED = "1"   # Disable Chinese search
+
+class LicenseRights(Enum):
+    """
+    Creative Commons license filters for search results.
+    
+    Values can be combined using comma separation (e.g., "cc_publicdomain,cc_attribute").
+    See: https://wiki.creativecommons.org/wiki/CC_Search_integration
+    """
+    PUBLIC_DOMAIN = "cc_publicdomain"
+    ATTRIBUTE = "cc_attribute"
+    SHARE_ALIKE = "cc_sharealike"
+    NON_COMMERCIAL = "cc_noncommercial"
+    NON_DERIVED = "cc_nonderived"
+    
+    @classmethod
+    def combine(cls, *rights: 'LicenseRights') -> str:
+        """Combine multiple rights values (e.g., LicenseRights.combine(LicenseRights.ATTRIBUTE, LicenseRights.NON_COMMERCIAL))"""
+        return ",".join([r.value for r in rights])
+
+class InterfaceLanguage(Enum):
+    """
+    Supported interface languages for the hl parameter.
+    Sets the user interface language for search results.
+    
+    Reference: https://developers.google.com/custom-search/docs/json_api_reference#interfaceLanguages
+    """
+    AFRIKAANS = "af"
+    ALBANIAN = "sq"
+    AMHARIC = "am"
+    ARABIC = "ar"
+    ARMENIAN = "hy"
+    AZERBAIJANI = "az"
+    BASQUE = "eu"
+    BELARUSIAN = "be"
+    BENGALI = "bn"
+    BOSNIAN = "bs"
+    BULGARIAN = "bg"
+    CATALAN = "ca"
+    CEBUANO = "ceb"
+    CHINESE_SIMPLIFIED = "zh-CN"
+    CHINESE_TRADITIONAL = "zh-TW"
+    CORSICAN = "co"
+    CROATIAN = "hr"
+    CZECH = "cs"
+    DANISH = "da"
+    DUTCH = "nl"
+    ENGLISH = "en"
+    ESPERANTO = "eo"
+    ESTONIAN = "et"
+    FILIPINO = "fil"
+    FINNISH = "fi"
+    FRENCH = "fr"
+    FRISIAN = "fy"
+    GALICIAN = "gl"
+    GEORGIAN = "ka"
+    GERMAN = "de"
+    GREEK = "el"
+    GUJARATI = "gu"
+    HAITIAN_CREOLE = "ht"
+    HAUSA = "ha"
+    HAWAIIAN = "haw"
+    HEBREW = "iw"
+    HINDI = "hi"
+    HMONG = "hmn"
+    HUNGARIAN = "hu"
+    ICELANDIC = "is"
+    IGBO = "ig"
+    INDONESIAN = "id"
+    IRISH = "ga"
+    ITALIAN = "it"
+    JAPANESE = "ja"
+    JAVANESE = "jv"
+    KANNADA = "kn"
+    KAZAKH = "kk"
+    KHMER = "km"
+    KINYARWANDA = "rw"
+    KOREAN = "ko"
+    KURDISH = "ku"
+    KYRGYZ = "ky"
+    LAO = "lo"
+    LATIN = "la"
+    LATVIAN = "lv"
+    LITHUANIAN = "lt"
+    LUXEMBOURGISH = "lb"
+    MACEDONIAN = "mk"
+    MALAGASY = "mg"
+    MALAY = "ms"
+    MALAYALAM = "ml"
+    MALTESE = "mt"
+    MAORI = "mi"
+    MARATHI = "mr"
+    MONGOLIAN = "mn"
+    MYANMAR = "my"
+    NEPALI = "ne"
+    NORWEGIAN = "no"
+    NYANJA = "ny"
+    ODIA = "or"
+    PASHTO = "ps"
+    PERSIAN = "fa"
+    POLISH = "pl"
+    PORTUGUESE = "pt"
+    PUNJABI = "pa"
+    ROMANIAN = "ro"
+    RUSSIAN = "ru"
+    SAMOAN = "sm"
+    SCOTS_GAELIC = "gd"
+    SERBIAN = "sr"
+    SESOTHO = "st"
+    SHONA = "sn"
+    SINDHI = "sd"
+    SINHALA = "si"
+    SLOVAK = "sk"
+    SLOVENIAN = "sl"
+    SOMALI = "so"
+    SPANISH = "es"
+    SUNDANESE = "su"
+    SWAHILI = "sw"
+    SWEDISH = "sv"
+    TAGALOG = "tl"
+    TAJIK = "tg"
+    TAMIL = "ta"
+    TATAR = "tt"
+    TELUGU = "te"
+    THAI = "th"
+    TURKISH = "tr"
+    TURKMEN = "tk"
+    UKRAINIAN = "uk"
+    URDU = "ur"
+    UYGHUR = "ug"
+    UZBEK = "uz"
+    VIETNAMESE = "vi"
+    WELSH = "cy"
+    XHOSA = "xh"
+    YIDDISH = "yi"
+    YORUBA = "yo"
+    ZULU = "zu"
 
 class CountryCode(Enum):
     """Valid two-letter uppercase country codes (ISO 3166-1 alpha-2) for `cr` and `gl` parameters."""
@@ -506,7 +646,7 @@ class GoogleCustomSearchAPI:
     
     def search(
         self,
-        query: str, # Not include in the google search api doc
+        query: str,  # Required search query (API parameter: q)
         c2coff: Optional[TurnOffC2C] = TurnOffC2C.ENABLED,
         cr: Optional[Union[CountryCode, str]] = None,
         date_restrict: Optional[str] = None,
@@ -516,7 +656,7 @@ class GoogleCustomSearchAPI:
         filter_option: DuplicateFilter = DuplicateFilter.ON,
         gl: Optional[Union[CountryCode, str]] = None,
         googlehost: Optional[str] = None,  # Deprecated, prefer gl
-        hl: Optional[str] = None,
+        hl: Optional[Union[InterfaceLanguage, str]] = None,
         hq: Optional[str] = None,
         high_range: Optional[str] = None,
         img_color_type: Optional[ImgColorType] = None,
@@ -528,7 +668,7 @@ class GoogleCustomSearchAPI:
         low_range: Optional[str] = None,
         num_results: int = 10,
         or_terms: Optional[str] = None,
-        rights: Optional[str] = None,
+        rights: Optional[Union[LicenseRights, str]] = None,
         safe_search: Optional[SafeSearch] = None,
         search_type: Optional[Union[str, SearchType]] = None,
         site_search: Optional[str] = None,
@@ -565,8 +705,12 @@ class GoogleCustomSearchAPI:
         - `cr`: Restrict to country collections (e.g. `CountryCode.US` becomes `"countryUS"` or `"countryUS.countryCA"`). 
                 Supports single country or Boolean operators for multiple countries.
         - `gl`: Geolocation of end user (e.g. `CountryCode.US` becomes `"us"` or string like `"us"`). Single code only.
+        - `hl`: Interface language (e.g. `InterfaceLanguage.ENGLISH` or `"en"`). 
+                Sets the language for UI elements in search results.
         - `lr`: Language restriction (e.g. `LanguageRestriction.ENGLISH` becomes `"lang_en"`). 
                 Limits results to documents in specific language.
+        - `rights`: License filtering (e.g. `LicenseRights.PUBLIC_DOMAIN` or `"cc_publicdomain"`).
+                Can combine multiple values with commas (e.g., `"cc_publicdomain,cc_attribute"`).
         - `file_type`: Restrict to file types. Use `FileType` enum for pre-enumerated types (e.g. `FileType.PDF`),
                 or pass a string for custom file types (e.g. `"custom"`). Single value only.
         - Full image filters
@@ -618,10 +762,12 @@ class GoogleCustomSearchAPI:
             )
         
         # Validate date_restrict format: d[number], w[number], m[number], y[number]
-        if date_restrict and not re.match(r'^[dwmy]\d{1,}$', date_restrict.lower()):
+        # Limit to reasonable values (1-9999 days/weeks/months/years)
+        if date_restrict and not re.match(r'^[dwmy]\d{1,4}$', date_restrict.lower()):
             raise ValueError(
-                "date_restrict must match format 'd[number]', 'w[number]', 'm[number]', or 'y[number]' where number >=1. "
-                f"Examples: 'd7', 'w2'. Got: {date_restrict}"
+                "date_restrict must match format 'd[number]', 'w[number]', 'm[number]', or 'y[number]' "
+                "where number is 1-9999. Examples: 'd7' (past 7 days), 'w2' (past 2 weeks), 'm6' (past 6 months), 'y1' (past year). "
+                f"Got: {date_restrict}"
             )
         
         params: Dict[str, Any] = {
@@ -661,7 +807,16 @@ class GoogleCustomSearchAPI:
                 )
         
         # Language & Location
-        if hl: params["hl"] = hl
+        # hl: Interface language (what language to display UI elements in)
+        if hl is not None:
+            if isinstance(hl, InterfaceLanguage):
+                params["hl"] = hl.value
+            elif isinstance(hl, str):
+                params["hl"] = hl
+            else:
+                raise ValueError("hl must be a string or InterfaceLanguage enum.")
+        
+        # lr: Language restriction (what language documents should be in)
         if lr: params["lr"] = lr.value
         
         # gl (single lowercase two-letter code)
@@ -703,16 +858,7 @@ class GoogleCustomSearchAPI:
                             f"Use CountryCode enum or check the list of valid country codes."
                         )
                 params["cr"] = cr
-
-                valid_codes = CountryCode.list_all()
-                for part in parts:
-                    if part and not re.match(r'^country[A-Z]{2}$', part):
-                        raise ValueError(f"Invalid cr token format: '{part}'. Expected format: 'countryXX' where XX is an uppercase country code.")
-                    # Extract the XX part and check against enum
-                    code = part[7:] if part.startswith("country") else part
-                    if code and code not in valid_codes:
-                        raise ValueError(f"Invalid country code '{code}' in cr expression. Use valid CountryCode values.")
-                params["cr"] = cr
+                
             elif isinstance(cr, CountryCode):
                 params["cr"] = "country" + cr.value
             else:
@@ -738,7 +884,28 @@ class GoogleCustomSearchAPI:
             else:
                 raise ValueError("fileType must be a string or FileType enum.")
         
-        if rights: params["rights"] = rights
+        # Rights / License filtering
+        if rights is not None:
+            if isinstance(rights, LicenseRights):
+                params["rights"] = rights.value
+            elif isinstance(rights, str):
+                # Validate that the string contains valid license values
+                valid_licenses = {
+                    "cc_publicdomain", "cc_attribute", "cc_sharealike", 
+                    "cc_noncommercial", "cc_nonderived"
+                }
+                # Split by comma and validate each part
+                license_parts = [part.strip() for part in rights.split(",")]
+                for part in license_parts:
+                    if part not in valid_licenses:
+                        raise ValueError(
+                            f"Invalid license value '{part}' in rights parameter. "
+                            f"Valid values: {', '.join(sorted(valid_licenses))}. "
+                            f"Multiple values can be combined with commas (e.g., 'cc_publicdomain,cc_attribute')."
+                        )
+                params["rights"] = rights
+            else:
+                raise ValueError("rights must be a string or LicenseRights enum.")
         if date_restrict: params["dateRestrict"] = date_restrict
         if low_range: params["lowRange"] = low_range
         if high_range: params["highRange"] = high_range
@@ -784,7 +951,9 @@ class GoogleCustomSearchAPI:
                 else:
                     raise ValueError(f"Google CSE API Error: {data['error']}")
             
-            return self._parse_response(data, search_type == SearchType.IMAGE)
+            # Determine if this is an image search based on what was actually sent to the API
+            is_image_search = params.get("searchType") == "image"
+            return self._parse_response(data, is_image_search)
             
         except requests.RequestException as e:
             raise requests.RequestException(f"API request failed: {e}") from e
