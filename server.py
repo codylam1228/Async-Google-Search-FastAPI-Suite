@@ -44,6 +44,13 @@ app = FastAPI(
 )
 
 
+# === Helper Functions ===
+
+def clean_empty_strings(value: Optional[str]) -> Optional[str]:
+    """Convert empty strings to None for cleaner parameter handling"""
+    return None if value == "" else value
+
+
 # === Pydantic Models ===
 
 class SearchRequest(BaseModel):
@@ -410,36 +417,37 @@ async def search_get(
         GET /search?query=machine%20learning&num_results=10&safe_search=active&lr=lang_en
     """
     # Create SearchRequest object from query parameters
+    # Clean empty strings to prevent validation errors
     search_request = SearchRequest(
         query=query,
         num_results=num_results,
         start_index=start_index,
-        safe_search=safe_search,
-        search_type=search_type,
-        lr=lr,
-        gl=gl,
-        cr=cr,
-        hl=hl,
-        googlehost=googlehost,
-        exact_terms=exact_terms,
-        exclude_terms=exclude_terms,
-        or_terms=or_terms,
-        hq=hq,
-        site_search=site_search,
-        site_search_filter=site_search_filter,
-        link_site=link_site,
-        date_restrict=date_restrict,
-        low_range=low_range,
-        high_range=high_range,
-        file_type=file_type,
-        filter_option=filter_option,
-        c2coff=c2coff,
-        rights=rights,
-        sort=sort,
-        img_size=img_size,
-        img_type=img_type,
-        img_color_type=img_color_type,
-        img_dominant_color=img_dominant_color,
+        safe_search=clean_empty_strings(safe_search),
+        search_type=clean_empty_strings(search_type),
+        lr=clean_empty_strings(lr),
+        gl=clean_empty_strings(gl),
+        cr=clean_empty_strings(cr),
+        hl=clean_empty_strings(hl),
+        googlehost=clean_empty_strings(googlehost),
+        exact_terms=clean_empty_strings(exact_terms),
+        exclude_terms=clean_empty_strings(exclude_terms),
+        or_terms=clean_empty_strings(or_terms),
+        hq=clean_empty_strings(hq),
+        site_search=clean_empty_strings(site_search),
+        site_search_filter=clean_empty_strings(site_search_filter),
+        link_site=clean_empty_strings(link_site),
+        date_restrict=clean_empty_strings(date_restrict),
+        low_range=clean_empty_strings(low_range),
+        high_range=clean_empty_strings(high_range),
+        file_type=clean_empty_strings(file_type),
+        filter_option=clean_empty_strings(filter_option),
+        c2coff=clean_empty_strings(c2coff),
+        rights=clean_empty_strings(rights),
+        sort=clean_empty_strings(sort),
+        img_size=clean_empty_strings(img_size),
+        img_type=clean_empty_strings(img_type),
+        img_color_type=clean_empty_strings(img_color_type),
+        img_dominant_color=clean_empty_strings(img_dominant_color),
         timeout=timeout,
     )
     

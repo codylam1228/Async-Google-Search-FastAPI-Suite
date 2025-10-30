@@ -20,6 +20,7 @@ Key features:
 
 import os
 import re
+import warnings
 import requests
 from typing import Dict, List, Optional, Union, Any, Sequence
 from dataclasses import dataclass
@@ -679,7 +680,11 @@ class GoogleCustomSearchAPI:
     ) -> SearchResponse:
         """
         Perform a search using **all available** Google Custom Search parameters.
+        
         Args:
+            query: Required search query string
+            timeout: Client-side request timeout in seconds (default: 30). 
+                     This is NOT an API parameter but controls how long the HTTP request will wait.
             search_type: Type of search.
                 - None, "web", or SearchType.WEB: Web search (default, no searchType parameter)
                 - "image" or SearchType.IMAGE: Image search
@@ -737,7 +742,6 @@ class GoogleCustomSearchAPI:
         
         **Deprecated Parameters**:
         - `googlehost`: Deprecated by Google. Use `gl` for geolocation-based filtering instead.
-        - `related_site`: Deprecated (no longer supported)
         
         See:
         - https://developers.google.com/custom-search/v1/reference/rest/v1/cse/list
@@ -769,6 +773,23 @@ class GoogleCustomSearchAPI:
                 "where number is 1-9999. Examples: 'd7' (past 7 days), 'w2' (past 2 weeks), 'm6' (past 6 months), 'y1' (past year). "
                 f"Got: {date_restrict}"
             )
+        
+        # Validate numeric range parameters (skip if empty string)
+        if low_range is not None and low_range != "":
+            try:
+                float(low_range)
+            except (ValueError, TypeError):
+                raise ValueError(
+                    f"lowRange must be a numeric value. Got: {low_range}"
+                )
+        
+        if high_range is not None and high_range != "":
+            try:
+                float(high_range)
+            except (ValueError, TypeError):
+                raise ValueError(
+                    f"highRange must be a numeric value. Got: {high_range}"
+                )
         
         params: Dict[str, Any] = {
             "key": self.api_key,
@@ -831,7 +852,15 @@ class GoogleCustomSearchAPI:
             else:
                 raise ValueError("gl must be a string or CountryCode enum.")
         
-        if googlehost: params["googlehost"] = googlehost  # Deprecated, prefer gl
+        # googlehost (deprecated parameter)
+        if googlehost:
+            warnings.warn(
+                "The 'googlehost' parameter is deprecated by Google. "
+                "Please use the 'gl' parameter for geolocation-based filtering instead.",
+                DeprecationWarning,
+                stacklevel=2
+            )
+            params["googlehost"] = googlehost
         
         # Country Restrict (supports single country or Boolean operators)
         if cr is not None:
@@ -907,9 +936,24 @@ class GoogleCustomSearchAPI:
             else:
                 raise ValueError("rights must be a string or LicenseRights enum.")
         if date_restrict: params["dateRestrict"] = date_restrict
-        if low_range: params["lowRange"] = low_range
-        if high_range: params["highRange"] = high_range
-        if sort: params["sort"] = sort
+        if low_range and low_range != "": params["lowRange"] = low_range
+        if high_range and high_range != "": params["highRange"] = high_range
+        
+        # Sort parameter validation
+        if sort:
+            # Basic validation for sort expression format
+            # Valid formats: "date", "date:d:s", "date:d:w", etc.
+            # The format is: <sort_expression>:<order>:<default_value>
+            if not re.match(r'^[\w\-]+(:[\w]+)?(:[\w]+)?$', sort):
+                warnings.warn(
+                    f"The 'sort' parameter format may be invalid: '{sort}'. "
+                    "Expected format: '<expression>' or '<expression>:<order>:<default>'. "
+                    "Example: 'date' or 'date:d:s'. "
+                    "See: https://developers.google.com/custom-search/docs/structured_data#api",
+                    UserWarning,
+                    stacklevel=2
+                )
+            params["sort"] = sort
         
         # Duplicate content filter (defaults to ON)
         if isinstance(filter_option, DuplicateFilter):
@@ -1061,26 +1105,26 @@ class GoogleCustomSearchAPI:
         def country(self, code: Union[CountryCode, str]) -> 'GoogleCustomSearchAPI.CountryRestrictionBuilder':
             """Start expression with a country code"""
             if isinstance(code, CountryCode):
-                self._expression = code.value
+                self._expression = "country" + code.value
             else:
                 self._expression = code
             return self
         
         def AND(self, code: Union[CountryCode, str]) -> 'GoogleCustomSearchAPI.CountryRestrictionBuilder':
             """Add country with AND operator (.)"""
-            country_str = code.value if isinstance(code, CountryCode) else code
+            country_str = ("country" + code.value) if isinstance(code, CountryCode) else code
             self._expression += f".{country_str}"
             return self
         
         def OR(self, code: Union[CountryCode, str]) -> 'GoogleCustomSearchAPI.CountryRestrictionBuilder':
             """Add country with OR operator (|)"""
-            country_str = code.value if isinstance(code, CountryCode) else code
+            country_str = ("country" + code.value) if isinstance(code, CountryCode) else code
             self._expression += f"|{country_str}"
             return self
         
         def NOT(self, code: Union[CountryCode, str]) -> 'GoogleCustomSearchAPI.CountryRestrictionBuilder':
             """Add country with NOT operator (-)"""
-            country_str = code.value if isinstance(code, CountryCode) else code
+            country_str = ("country" + code.value) if isinstance(code, CountryCode) else code
             self._expression += f"-{country_str}"
             return self
         
