@@ -21,7 +21,7 @@ Key features:
 import os
 import re
 import warnings
-import requests
+import httpx
 from typing import Dict, List, Optional, Union, Any, Sequence
 from dataclasses import dataclass
 from enum import Enum
@@ -625,27 +625,61 @@ class SearchResponse:
 
 class GoogleCustomSearchAPI:
     """
-    Google Custom Search JSON API Client
+    Async Google Custom Search JSON API Client
     
     Supports all API parameters including:
     - Country restrictions (`cr`) with format validation
     - File type filtering (`fileType`) with pre-enumerated types and custom strings
     - All image search filters
     - All query modifiers and advanced search parameters
+    
+    Usage:
+        async with GoogleCustomSearchAPI() as api:
+            results = await api.search("query")
+        
+        Or without context manager:
+            api = GoogleCustomSearchAPI()
+            try:
+                results = await api.search("query")
+            finally:
+                await api.close()
     """
     
     BASE_URL = "https://customsearch.googleapis.com/customsearch/v1"
     
-    def __init__(self, api_key: Optional[str] = None, cx: Optional[str] = None):
+    def __init__(self, api_key: Optional[str] = None, cx: Optional[str] = None, timeout: int = 30):
         self.api_key = api_key or os.getenv("GOOGLE_API_KEY")
         self.cx = cx or os.getenv("CSE_GOOGLE_CX")
+        self._client: Optional[httpx.AsyncClient] = None
+        self._default_timeout = timeout
         
         if not self.api_key:
             raise ValueError("API key is required. Set GOOGLE_API_KEY environment variable or pass api_key to constructor.")
         if not self.cx:
             raise ValueError("Custom Search Engine ID is required. Set CSE_GOOGLE_CX environment variable or pass cx to constructor.")
     
-    def search(
+    async def __aenter__(self):
+        """Async context manager entry"""
+        self._client = httpx.AsyncClient(timeout=self._default_timeout)
+        return self
+    
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        """Async context manager exit"""
+        await self.close()
+    
+    async def close(self):
+        """Close the HTTP client"""
+        if self._client:
+            await self._client.aclose()
+            self._client = None
+    
+    def _get_client(self) -> httpx.AsyncClient:
+        """Get or create HTTP client"""
+        if self._client is None:
+            self._client = httpx.AsyncClient(timeout=self._default_timeout)
+        return self._client
+    
+    async def search(
         self,
         query: str,  # Required search query (API parameter: q)
         c2coff: Optional[TurnOffC2C] = TurnOffC2C.ENABLED,
@@ -676,14 +710,14 @@ class GoogleCustomSearchAPI:
         site_search_filter: Optional[SiteSearchFilter] = None,
         sort: Optional[str] = None,
         start_index: int = 1,
-        timeout: int = 30,
+        timeout: Optional[int] = None,
     ) -> SearchResponse:
         """
-        Perform a search using **all available** Google Custom Search parameters.
+        Perform an async search using **all available** Google Custom Search parameters.
         
         Args:
             query: Required search query string
-            timeout: Client-side request timeout in seconds (default: 30). 
+            timeout: Client-side request timeout in seconds (default: uses value from __init__). 
                      This is NOT an API parameter but controls how long the HTTP request will wait.
             search_type: Type of search.
                 - None, "web", or SearchType.WEB: Web search (default, no searchType parameter)
@@ -975,8 +1009,15 @@ class GoogleCustomSearchAPI:
         if img_dominant_color: params["imgDominantColor"] = img_dominant_color.value
         
         # === Make Request ===
+        client = self._get_client()
+        request_timeout = timeout if timeout is not None else self._default_timeout
+        
         try:
-            response = requests.get(self.BASE_URL, params=params, timeout=timeout)
+            response = await client.get(
+                self.BASE_URL, 
+                params=params, 
+                timeout=request_timeout
+            )
             response.raise_for_status()
             data = response.json()
             
@@ -999,8 +1040,10 @@ class GoogleCustomSearchAPI:
             is_image_search = params.get("searchType") == "image"
             return self._parse_response(data, is_image_search)
             
-        except requests.RequestException as e:
-            raise requests.RequestException(f"API request failed: {e}") from e
+        except httpx.HTTPStatusError as e:
+            raise httpx.HTTPStatusError(f"API request failed with status {e.response.status_code}: {e}", request=e.request, response=e.response) from e
+        except httpx.RequestError as e:
+            raise httpx.RequestError(f"API request failed: {e}") from e
         except (KeyError, ValueError) as e:
             raise ValueError(f"Failed to parse response: {e}") from e
     
@@ -1162,7 +1205,7 @@ class GoogleCustomSearchAPI:
     
     # === Convenience Methods ===
     
-    def search_images(
+    async def search_images(
         self,
         query: str,
         num_results: int = 10,
@@ -1173,7 +1216,7 @@ class GoogleCustomSearchAPI:
         img_dominant_color: Optional[ImgDominantColor] = None,
         **kwargs
     ) -> SearchResponse:
-        return self.search(
+        return await self.search(
             query=query,
             num_results=num_results,
             start_index=start_index,
@@ -1185,21 +1228,21 @@ class GoogleCustomSearchAPI:
             **kwargs
         )
     
-    def search_site(
+    async def search_site(
         self,
         query: str,
         site: str,
         include: bool = True,
         **kwargs
     ) -> SearchResponse:
-        return self.search(
+        return await self.search(
             query=query,
             site_search=site,
             site_search_filter=SiteSearchFilter.INCLUDE if include else SiteSearchFilter.EXCLUDE,
             **kwargs
         )
     
-    def fetch_all_results(self, query: str, max_results: int = 100, **kwargs) -> List[SearchResult]:
+    async def fetch_all_results(self, query: str, max_results: int = 100, **kwargs) -> List[SearchResult]:
         """
         Fetch all available results by automatically paginating through results.
         
@@ -1223,7 +1266,7 @@ class GoogleCustomSearchAPI:
         start = 1
         
         while len(results) < max_results:
-            resp = self.search(
+            resp = await self.search(
                 query=query,
                 start_index=start,
                 num_results=min(10, max_results - len(results)),
@@ -1241,12 +1284,14 @@ class GoogleCustomSearchAPI:
 
 if __name__ == "__main__":
     """
-    Real-world examples demonstrating Google Custom Search API with all parameters.
+    Real-world examples demonstrating Async Google Custom Search API with all parameters.
     
     Example 1: Comprehensive basic web search with all parameters
     Example 2: Image search with visual filters
+    Example 3: Concurrent searches
     """
     import sys
+    import asyncio
     from dotenv import load_dotenv
     
     # Set UTF-8 encoding for Windows console compatibility
@@ -1256,119 +1301,103 @@ if __name__ == "__main__":
     
     load_dotenv()  # Load environment variables for direct execution
     
-    api = GoogleCustomSearchAPI()
+    async def main():
+        # Use async context manager
+        async with GoogleCustomSearchAPI() as api:
+            
+            # === Basic Search Example ===
+            results = await api.search(
+                # Required: Search query string
+                query="machine learning",
+                
+                # Results configuration
+                num_results=10,         # Number of results per page (1-10, default: 10)
+                start_index=10,         # Index of first result (default: 1)
+                
+                # Safe search filter
+                safe_search=SafeSearch.ACTIVE,         # SafeSearch.ACTIVE or SafeSearch.OFF
+                
+                # Search type (set to SearchType.IMAGE for image search)
+                search_type=None,         # None for web search, SearchType.IMAGE for images
+                
+                # Language and Location
+                lr=LanguageRestriction.ENGLISH,         # Restrict results to specific language
+                gl=CountryCode.US,                      # Geolocation of end user (lowercase country code)
+                cr=CountryCode.US,                      # Restrict to country collections (e.g., "countryUS")
+                
+                # Query Modifiers
+                # exact_terms="Python programming",       # Terms that must appear in results
+                # exclude_terms="video",                  # Terms to exclude from results
+                # or_terms="guide manual",                # At least one of these terms must appear
+                # hq="pandas numpy",                      # Additional query terms to search for
+                
+                # Site Search
+                site_search="github.com",                       # Site to search (e.g., "example.com")
+                site_search_filter=SiteSearchFilter.INCLUDE,    # INCLUDE or EXCLUDE the site
+                link_site=None,                                 # Sites that link to this URL
+                
+                # Date and Range
+                date_restrict="y2",             # Format: "d7" (days), "w2" (weeks), "m1" (months), "y1" (years)
+                low_range="2023",               # Minimum value for numeric range search
+                high_range="2024",              # Maximum value for numeric range search
+                
+                # File Type Filter
+                # file_type=FileType.PDF,         # FileType enum (e.g., FileType.PDF) or custom string
+                
+                # Content Filtering
+                filter_option=DuplicateFilter.OFF,          # DuplicateFilter.ON or DuplicateFilter.OFF
+                c2coff=TurnOffC2C.ENABLED,                  # TurnOffC2C.ENABLED or TurnOffC2C.DISABLED
+                
+                # Interface Language
+                hl="en",         # Interface language (e.g., "en", "es")
+                
+                # Rights
+                # rights="cc_publicdomain",         # Filter by usage rights (e.g., "cc_publicdomain")
+                
+                # Sorting
+                sort=None,         # Custom sort specification
+                
+                # Request timeout (seconds)
+                timeout=30,
+            )
+            
+            print(f"\nTotal results found: {results.total_results}")
+            print(f"Search time: {results.search_time} seconds")
+            print(f"\nTop 3 Results:")
+            for i, result in enumerate(results.results[:3], 1):
+                print(f"\n{i}. {result.title}")
+                print(f"   URL: {result.link}")
+                print(f"   Snippet: {result.snippet[:100]}...")
+            
+            
+            # === Concurrent Search Example ===
+            print("\n" + "="*80)
+            print("CONCURRENT SEARCH EXAMPLE - Multiple queries in parallel")
+            print("="*80)
+            
+            queries = [
+                "Python programming",
+                "JavaScript tutorials",
+                "Machine learning basics"
+            ]
+            
+            # Execute all searches concurrently
+            import time
+            start_time = time.time()
+            
+            search_tasks = [api.search(query, num_results=3) for query in queries]
+            concurrent_results = await asyncio.gather(*search_tasks)
+            
+            elapsed = time.time() - start_time
+            
+            print(f"\nCompleted {len(queries)} searches in {elapsed:.2f} seconds")
+            print("(Concurrent execution is much faster than sequential!)\n")
+            
+            for query, search_response in zip(queries, concurrent_results):
+                print(f"\nQuery: '{query}'")
+                print(f"  Total results: {search_response.total_results}")
+                if search_response.results:
+                    print(f"  Top result: {search_response.results[0].title}")
     
-    # === Basic Search Example ===
-    results = api.search(
-        # Required: Search query string
-        query="machine learning",
-        
-        # Results configuration
-        num_results=10,         # Number of results per page (1-10, default: 10)
-        start_index=10,         # Index of first result (default: 1)
-        
-        # Safe search filter
-        safe_search=SafeSearch.ACTIVE,         # SafeSearch.ACTIVE or SafeSearch.OFF
-        
-        # Search type (set to SearchType.IMAGE for image search)
-        search_type=None,         # None for web search, SearchType.IMAGE for images
-        
-        # Language and Location
-        lr=LanguageRestriction.ENGLISH,         # Restrict results to specific language
-        gl=CountryCode.US,                      # Geolocation of end user (lowercase country code)
-        cr=CountryCode.US,                      # Restrict to country collections (e.g., "countryUS")
-        
-        # Query Modifiers
-        # exact_terms="Python programming",       # Terms that must appear in results
-        # exclude_terms="video",                    # Terms to exclude from results
-        # or_terms="guide manual",                # At least one of these terms must appear
-        # hq="pandas numpy",                      # Additional query terms to search for
-        
-        # Site Search
-        site_search="github.com",                     # Site to search (e.g., "example.com")
-        site_search_filter=SiteSearchFilter.INCLUDE,    # INCLUDE or EXCLUDE the site
-        link_site=None,                                 # Sites that link to this URL
-        
-        # Date and Range
-        date_restrict="y2",         # Format: "d7" (days), "w2" (weeks), "m1" (months), "y1" (years)
-        low_range="2023",             # Minimum value for numeric range search
-        high_range="2024",            # Maximum value for numeric range search
-        
-        # File Type Filter
-        # file_type=FileType.PDF,         # FileType enum (e.g., FileType.PDF) or custom string
-        
-        # Content Filtering
-        filter_option=DuplicateFilter.OFF,          # DuplicateFilter.ON or DuplicateFilter.OFF
-        c2coff=TurnOffC2C.ENABLED,                  # TurnOffC2C.ENABLED or TurnOffC2C.DISABLED
-        
-        # Interface Language
-        hl="en",         # Interface language (e.g., "en", "es")
-        
-        # Rights
-        # rights="cc_publicdomain",         # Filter by usage rights (e.g., "cc_publicdomain")
-        
-        # Sorting
-        sort=None,         # Custom sort specification
-        
-        # Request timeout (seconds)
-        timeout=30,
-    )
-    
-    print(f"\nTotal results found: {results.total_results}")
-    print(f"Search time: {results.search_time} seconds")
-    print(f"\nTop 3 Results:")
-    for i, result in enumerate(results.results[:3], 1):
-        print(f"\n{i}. {result.title}")
-        print(f"   URL: {result.link}")
-        print(f"   Snippet: {result.snippet[:100]}...")
-    
-
-
-    # # === Image Search Example - Real Use Case ===
-    # image_results = api.search_images(
-    #     query="astronaut space mission",
-    #     num_results=10,
-        
-    #     # Image size filter
-    #     img_size=ImgSize.LARGE,      # ImgSize: ICON, SMALL, MEDIUM, LARGE, XLARGE, XXLARGE, HUGE
-        
-    #     # Image type filter
-    #     img_type=ImgType.PHOTO,      # ImgType: CLIPART, FACE, LINEART, STOCK, PHOTO, ANIMATED
-        
-    #     # Image color type filter
-    #     img_color_type=ImgColorType.COLOR,  # ImgColorType: COLOR, GRAY, MONO, TRANS
-        
-    #     # Dominant color filter
-    #     img_dominant_color=ImgDominantColor.BLUE,  # Dominant color filter
-        
-    #     # Additional parameters
-    #     safe_search=SafeSearch.ACTIVE,
-    #     lr=LanguageRestriction.ENGLISH,
-    #     gl=CountryCode.US,
-        
-    #     # Query modifiers
-    #     exact_terms="NASA",
-    #     exclude_terms="drawing sketch",
-    #     or_terms="cosmonaut spacewalk",
-        
-    #     # File type (for images, typically leave None)
-    #     file_type=None,
-        
-    #     # Other filters
-    #     filter_option=DuplicateFilter.OFF,
-    #     c2coff=TurnOffC2C.ENABLED,
-    #     hl="en",
-        
-    #     # Timeout
-    #     timeout=30,
-    # )
-    
-    # print(f"\nTotal image results: {image_results.total_results}")
-    # print(f"Search time: {image_results.search_time} seconds")
-    # print(f"\nTop 3 Image Results:")
-    # for i, result in enumerate(image_results.results[:3], 1):
-    #     print(f"\n{i}. {result.title}")
-    #     print(f"   URL: {result.link}")
-    #     if result.image_url:
-    #         print(f"   Image URL: {result.image_url}")
-    #     print(f"   Snippet: {result.snippet[:80]}...")
+    # Run the async main function
+    asyncio.run(main())
