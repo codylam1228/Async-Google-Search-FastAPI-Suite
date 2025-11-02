@@ -22,7 +22,7 @@ import os
 import re
 import warnings
 import httpx
-from typing import Dict, List, Optional, Union, Any, Sequence
+from typing import Dict, List, Optional, Union, Any
 from dataclasses import dataclass
 from enum import Enum
 

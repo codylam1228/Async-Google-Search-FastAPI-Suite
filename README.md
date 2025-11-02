@@ -1,21 +1,25 @@
 # Google Custom Search API Python Client
 
-A comprehensive **async Python client** for the Google Custom Search API with support for **all 35+ documented parameters** and features.
+Everything mentioned in the [Google Custom Search API documentation](https://developers.google.com/custom-search/v1/reference/rest/v1/cse/list) has been implemented in this repo. This repo creates a FastAPI server that allows users to call Google Custom Search API via GET/POST requests, plus you can use it directly as a Python async library.
 
-## ⚡ Key Highlights
+## Why Use This?
 
-- **🚀 Async/Await Support**: Built with `httpx` for high-performance concurrent searches
-- **⚡ Concurrent Execution**: Run multiple searches in parallel for 5-10x speed improvement
-- **📦 Complete API Coverage**: Supports all parameters from the [Google Custom Search API documentation](https://developers.google.com/custom-search/v1/reference/rest/v1/cse/list)
-- **🌐 FastAPI Server**: Ready-to-use REST API server with GET and POST endpoints
-- **🔒 Type Safety**: Uses Python dataclasses and enums for better type safety
-- **⚙️ Easy Configuration**: Environment variable support for API credentials
-- **🎯 Convenience Methods**: Quick search functions and specialized search methods
-- **🛡️ Error Handling**: Comprehensive error handling and validation
-- **🔄 Flexible Usage**: Both programmatic and quick-access interfaces
-- **🌍 Country Restriction Builder**: Complex Boolean operators for multi-country filtering
-- **🖼️ Image Search Support**: Full image filter support (size, type, color, dominant color)
-- **📄 File Type Filtering**: Pre-enumerated file types plus custom support
+- **Ready-to-deploy FastAPI server** - Just add your API keys and run
+- **Full async support** - Run multiple searches concurrently (5-10x faster!)
+- **100% parameter coverage** - All 35+ Google API parameters supported
+- **Type-safe** - Python enums and dataclasses for better DX
+- **Two ways to use**: As a REST API server OR as a Python library
+
+## ⚡ Technical Features
+
+- **Async/Await** - Built with `httpx` for concurrent searches
+- **FastAPI Server** - REST API with GET/POST endpoints + interactive docs
+- **Type Safety** - Python dataclasses and enums everywhere
+- **All Search Types** - Web search, image search, site-specific search
+- **All Filters** - Country, language, date, file type, image filters, etc.
+- **Error Handling** - Built-in validation and helpful error messages
+- **Country Restriction** - Boolean operators for complex multi-country queries
+- **Easy Setup** - Just set environment variables and go
 
 ## 🆕 Async & Concurrent Support
 
@@ -40,13 +44,16 @@ asyncio.run(main())
 
 **Performance:** Sequential execution takes ~5 seconds for 5 queries, concurrent execution takes ~1 second! 🚀
 
-📖 **[See comprehensive async examples →](examples/README.md)**
-
 ## Quick Start
 
-### 1. Set Up Environment Variables
+### 1. Set Up Environment and Environment Variables
 
-Create a `.env` file in the project root:
+This repo currently using `uv`
+```bash
+uv sync
+```
+
+then, create a `.env` file in the project root (remember no spacing): 
 ```bash
 GOOGLE_API_KEY=your_api_key_here
 CSE_GOOGLE_CX=your_search_engine_id_here
@@ -56,8 +63,8 @@ CSE_GOOGLE_CX=your_search_engine_id_here
 
 ```bash
 # Run comprehensive examples with all parameters
-python3 pyScript/google_search_api.py
-
+uv run scripts/google_search_api.py
+```
 
 ### 3. FastAPI Server (REST API)
 
@@ -71,9 +78,9 @@ python server.py
 ```
 
 The server will be available at:
-- **Base URL**: http://localhost:8000
-- **Interactive Docs**: http://localhost:8000/docs
-- **ReDoc**: http://localhost:8000/redoc
+- **Base URL**: http://HOST:8000
+- **Interactive Docs**: http://HOST:8000/docs
+- **ReDoc**: http://HOST:8000/redoc
 
 #### GET Request Example
 ```bash
@@ -143,11 +150,6 @@ response = requests.post(
 print(response.json())
 ```
 
-Run the example usage file:
-```bash
-uv run python example_usage.py
-```
-
 ### 4. Programmatic Usage (Async)
 
 ```python
@@ -194,11 +196,6 @@ async def main():
 
 asyncio.run(main())
 ```
-
-**📚 For more examples, see:**
-- [examples/simple_async_test.py](examples/simple_async_test.py) - Quick verification test
-- [examples/async_concurrent_search.py](examples/async_concurrent_search.py) - 6 comprehensive examples
-- [examples/ASYNC_MIGRATION_GUIDE.md](examples/ASYNC_MIGRATION_GUIDE.md) - Complete migration guide
 
 ## API Reference
 
@@ -374,88 +371,120 @@ class SearchResponse:
     queries: Optional[Dict[str, Any]] = None
 ```
 
-## Examples
+## More Examples
 
 ### Basic Web Search with All Parameters
 ```python
-from pyScript.google_search_api import (
+import asyncio
+from scripts.google_search_api import (
     GoogleCustomSearchAPI, SafeSearch, LanguageRestriction, 
     CountryCode, FileType, SiteSearchFilter, DuplicateFilter
 )
 
-api = GoogleCustomSearchAPI()
+async def main():
+    async with GoogleCustomSearchAPI() as api:
+        results = await api.search(
+            query="machine learning tutorial",
+            num_results=10,
+            safe_search=SafeSearch.ACTIVE,
+            lr=LanguageRestriction.ENGLISH,
+            gl=CountryCode.US,
+            cr=CountryCode.US,
+            exact_terms="Python",
+            exclude_terms="video",
+            site_search="github.com",
+            site_search_filter=SiteSearchFilter.INCLUDE,
+            date_restrict="y2",
+            file_type=FileType.PDF,
+            filter_option=DuplicateFilter.OFF,
+            hl="en"
+        )
+        print(f"Found {results.total_results:,} results")
 
-results = api.search(
-    query="machine learning tutorial",
-    num_results=10,
-    safe_search=SafeSearch.ACTIVE,
-    lr=LanguageRestriction.ENGLISH,
-    gl=CountryCode.US,
-    cr=CountryCode.US,
-    exact_terms="Python",
-    exclude_terms="video",
-    site_search="github.com",
-    site_search_filter=SiteSearchFilter.INCLUDE,
-    date_restrict="y2",
-    file_type=FileType.PDF,
-    filter_option=DuplicateFilter.OFF,
-    hl="en"
-)
+asyncio.run(main())
 ```
 
 ### Image Search with Visual Filters
 ```python
-from pyScript.google_search_api import (
+import asyncio
+from scripts.google_search_api import (
     GoogleCustomSearchAPI, ImgSize, ImgType, 
     ImgColorType, ImgDominantColor, SafeSearch
 )
 
-api = GoogleCustomSearchAPI()
+async def main():
+    async with GoogleCustomSearchAPI() as api:
+        image_results = await api.search_images(
+            query="astronaut space mission",
+            num_results=10,
+            img_size=ImgSize.LARGE,
+            img_type=ImgType.PHOTO,
+            img_color_type=ImgColorType.COLOR,
+            img_dominant_color=ImgDominantColor.BLUE,
+            exact_terms="NASA",
+            safe_search=SafeSearch.ACTIVE
+        )
+        print(f"Found {len(image_results.results)} images")
 
-image_results = api.search_images(
-    query="astronaut space mission",
-    num_results=10,
-    img_size=ImgSize.LARGE,
-    img_type=ImgType.PHOTO,
-    img_color_type=ImgColorType.COLOR,
-    img_dominant_color=ImgDominantColor.BLUE,
-    exact_terms="NASA",
-    safe_search=SafeSearch.ACTIVE
-)
+asyncio.run(main())
 ```
 
 ### Complex Country Restriction
 ```python
-# Single country
-results = api.search(query="Python", cr=CountryCode.US)
+import asyncio
+from scripts.google_search_api import GoogleCustomSearchAPI, CountryCode
 
-# Multiple countries with Boolean operators
-cr_builder = api.create_country_restriction()
-cr_expression = cr_builder.country(CountryCode.US).AND(CountryCode.CA).NOT(CountryCode.MX).build()
-# Result: "countryUS.countryCA-countryMX"
+async def main():
+    async with GoogleCustomSearchAPI() as api:
+        # Single country
+        results = await api.search(query="Python", cr=CountryCode.US)
+        
+        # Multiple countries with Boolean operators
+        cr_builder = api.create_country_restriction()
+        cr_expression = cr_builder.country(CountryCode.US).AND(CountryCode.CA).NOT(CountryCode.MX).build()
+        # Result: "countryUS.countryCA-countryMX"
+        
+        results = await api.search(query="Python", cr=cr_expression)
+        print(f"Found {results.total_results:,} results")
 
-results = api.search(query="Python", cr=cr_expression)
+asyncio.run(main())
 ```
 
 ### Site-Specific Search
 ```python
-# Search only within a specific site
-results = api.search_site(
-    query="machine learning",
-    site="github.com",
-    include=True
-)
+import asyncio
+from scripts.google_search_api import GoogleCustomSearchAPI
+
+async def main():
+    async with GoogleCustomSearchAPI() as api:
+        # Search only within a specific site
+        results = await api.search_site(
+            query="machine learning",
+            site="github.com",
+            include=True
+        )
+        print(f"Found {results.total_results:,} results on github.com")
+
+asyncio.run(main())
 ```
 
 ### Fetch All Results (with Pagination)
 ```python
-# Automatically fetches all results up to 100
-all_results = api.fetch_all_results(
-    query="Python programming",
-    max_results=100,
-    safe_search=SafeSearch.OFF,
-    lr=LanguageRestriction.ENGLISH
-)
+import asyncio
+from scripts.google_search_api import GoogleCustomSearchAPI, SafeSearch, LanguageRestriction
+
+async def main():
+    async with GoogleCustomSearchAPI() as api:
+        # Automatically fetches all results up to 100
+        all_results = await api.fetch_all_results(
+            query="Python programming",
+            max_results=100,
+            safe_search=SafeSearch.OFF,
+            lr=LanguageRestriction.ENGLISH
+        )
+        print(f"Fetched {len(all_results)} total results")
+
+asyncio.run(main())
 ```
 
 ## Supported Parameters
@@ -507,87 +536,80 @@ The API supports **all 35+ parameters** from the official Google Custom Search A
 
 ## Error Handling
 
-The client provides comprehensive error handling with specific error types:
+The client has built-in validation and error handling:
 
 ```python
-from pyScript.google_search_api import GoogleCustomSearchAPI
+import asyncio
+import httpx
+from scripts.google_search_api import GoogleCustomSearchAPI
 
-api = GoogleCustomSearchAPI()
+async def main():
+    async with GoogleCustomSearchAPI() as api:
+        try:
+            # Query validation errors
+            results = await api.search("")  # ValueError: Query cannot be empty
+            
+            # Parameter validation errors
+            results = await api.search("test", num_results=20)  # ValueError: num_results must be between 1 and 10
+            
+            # Country restriction validation
+            results = await api.search("test", cr="invalidCountry")  # ValueError: Invalid country code
+            
+            # API errors
+            results = await api.search("test", cr="countryINVALID")  # ValueError: Invalid parameter
+            
+        except ValueError as e:
+            print(f"Validation error: {e}")
+        except httpx.HTTPStatusError as e:
+            print(f"HTTP error {e.response.status_code}: {e}")
+        except httpx.RequestError as e:
+            print(f"Network error: {e}")
 
-try:
-    # Query validation errors
-    results = api.search("")  # ValueError: Query cannot be empty
-    
-    # Parameter validation errors
-    results = api.search("test", num_results=20)  # ValueError: num_results must be between 1 and 10
-    
-    # Country restriction validation
-    results = api.search("test", cr="invalidCountry")  # ValueError: Invalid country code
-    
-    # API errors
-    results = api.search("test", cr="countryINVALID")  # ValueError: Invalid parameter
-    
-except ValueError as e:
-    print(f"Validation error: {e}")
-except requests.RequestException as e:
-    print(f"API request failed: {e}")
+asyncio.run(main())
 ```
 
 ### Error Types
 - **ValueError**: Invalid parameters, empty queries, validation failures
-- **requests.RequestException**: Network errors, API timeouts
+- **httpx.HTTPStatusError**: HTTP errors (4xx, 5xx status codes)
+- **httpx.RequestError**: Network errors, connection issues, timeouts
 - **TypeError**: Incorrect enum types used
 
 ## Project Structure
 
 ```
 Web_search_Google_API/
-├── pyScript/
-│   ├── __init__.py                      # Package exports
-│   ├── google_search_api.py             # Main API client (1000+ lines)
-├── .env                                 # Environment variables (create this)
-├── .gitignore                           # Git ignore rules
-├── requirements.txt                     # Requirements (legacy)
-└── README.md                            # This file
+├── scripts/
+│   ├── __init__.py
+│   └── google_search_api.py      # Main async API client (1400+ lines)
+├── server.py                      # FastAPI server
+├── .env                           # Your API keys (create this)
+├── requirements.txt               # Dependencies
+├── pyproject.toml                 # uv config
+└── README.md
 ```
 
-## Installation
+## FastAPI Server Endpoints
 
-### Using pip
-```bash
-# Install dependencies
-pip install -r requirements.txt
+The server exposes these endpoints:
 
-# Run with python
-python -m pyScript.google_search_api
-```
+### `GET /`
+Root endpoint - shows API info and available endpoints
 
-## FastAPI Server API
+### `GET /health`
+Health check - verify server is running
 
-### Endpoints
+### `GET /api/search`
+Search with URL query parameters - supports all Google Custom Search API parameters
 
-#### `GET /`
-Root endpoint with API information and available endpoints.
-
-#### `GET /health`
-Health check endpoint to verify server is running.
-
-#### `GET /api/search`
-Perform search with URL query parameters.
-
-**Query Parameters**: All parameters from the Google Custom Search API (see Supported Parameters section above)
-
-**Example**:
+Example:
 ```
 GET /api/search?query=machine%20learning&num_results=5&lr=lang_en
 ```
 
-#### `POST /api/search`
-Perform search with JSON body.
+### `POST /api/search`
+Search with JSON body - same parameters as GET but in JSON format
 
-**Request Body**: JSON object with search parameters
-
-**Example**:
+Example:
 ```json
 {
   "query": "machine learning",
@@ -600,7 +622,7 @@ Perform search with JSON body.
 }
 ```
 
-**Response**: JSON object with search results
+Response format:
 ```json
 {
   "total_results": 1000,
@@ -621,62 +643,56 @@ Perform search with JSON body.
 }
 ```
 
-### Server Configuration
+### Interactive API Docs
 
-The server runs on `http://0.0.0.0:8000` by default. You can modify host and port in `server.py`:
+FastAPI automatically generates interactive docs:
+- **Swagger UI**: `http://localhost:8000/docs` (or your HOST)
+- **ReDoc**: `http://localhost:8000/redoc`
 
-```python
-if __name__ == "__main__":
-    uvicorn.run(
-        "server:app",
-        host="0.0.0.0",  # Change host
-        port=8000,        # Change port
-        reload=True,
-        log_level="info"
-    )
-```
+You can test all endpoints directly in the browser!
 
-### Interactive Documentation
+## Requirements & Installation
 
-FastAPI automatically generates interactive API documentation:
-- **Swagger UI**: http://localhost:8000/docs
-- **ReDoc**: http://localhost:8000/redoc
+**Python 3.12+** required
 
-These interfaces allow you to:
-- View all available endpoints
-- See parameter descriptions
-- Try out API calls directly in the browser
-- View request/response schemas
+Main dependencies:
+- `httpx` >= 0.27.0 (async HTTP client)
+- `python-dotenv` >= 1.0.0
+- `pydantic` >= 2.0.0
+- `fastapi` >= 0.120.1
+- `uvicorn` >= 0.38.0
 
-## Requirements
-
-- Python 3.12+
-- **httpx >= 0.27.0** (async HTTP client, replaces requests)
-- python-dotenv >= 1.0.0
-- pydantic >= 2.0.0
-- fastapi >= 0.120.1
-- uvicorn >= 0.38.0
-
-### Installation
-
+Install everything:
 ```bash
 # Using uv (recommended)
-uv add httpx
+uv sync
 
-# Using pip
-pip install httpx>=0.27.0
-
-# Or install all dependencies
+# Or using pip
 pip install -r requirements.txt
 ```
 
-## License
+## Quick Tips
 
-This project is open source and available under the MIT License.
+**Getting Started:**
+1. Get your Google API key and Custom Search Engine ID
+2. Create `.env` file with your credentials (no spaces!)
+3. Run `uv sync` to install dependencies
+4. Run `uv run server.py` for the FastAPI server OR use it as a Python library
+
+**Common Issues:**
+- Missing `await`? All search methods are async, don't forget `await`
+- API quota exceeded? Google CSE has daily limits (100 searches/day free tier)
+- Empty results? Check your Custom Search Engine settings in Google Console
+- Import errors? Make sure you're importing from `scripts.google_search_api`
+
+**Pro Tips:**
+- Use `async with GoogleCustomSearchAPI() as api:` for automatic cleanup
+- Use `asyncio.gather()` for concurrent searches (much faster!)
+- Set `timeout` parameter for slow connections
+- Check the interactive docs at `/docs` for the FastAPI server
 
 ## References
 
-- [Google Custom Search API Documentation](https://developers.google.com/custom-search/v1/reference/rest/v1/cse/list)
-- [Google Search Central - Indexable File Types](https://developers.google.com/search/docs/crawling-indexing/indexable-file-types)
-- [ISO 3166-1 alpha-2 Country Codes](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2)
-- [FastAPI Documentation](https://fastapi.tiangolo.com/)
+- [Google Custom Search API Docs](https://developers.google.com/custom-search/v1/reference/rest/v1/cse/list) - Official API documentation
+- [FastAPI Documentation](https://fastapi.tiangolo.com/) - Web framework used for the server
+

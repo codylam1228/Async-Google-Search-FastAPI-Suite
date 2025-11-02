@@ -2,7 +2,7 @@
 uv.lock
 .python-version
 .venv/
-pyproject.toml
+# pyproject.toml
 
 # openspec suite
 openspec/
