@@ -1,7 +1,8 @@
 [project]
 name = "web-search-google-api"
 version = "0.1.0"
-description = "Add your description here"
+description = "A Python async client and FastAPI REST server that wraps the Google Custom Search API, supports all parameters in Google CSE Docs with type-safe enums, and can run concurrent searches."
+# Google CSE Reference: https://developers.google.com/custom-search/v1/reference/rest/v1/cse/list
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
